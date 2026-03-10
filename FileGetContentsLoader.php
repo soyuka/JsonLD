@@ -42,25 +42,7 @@ class FileGetContentsLoader implements DocumentLoaderInterface
             ));
 
             $httpHeadersOffset = 0;
-
-            /*
-             * TODO: remove this if-clause when dropping 8.4.x support
-             * As of PHP 8.4.0 using $http_response_header is deprecated, related deprecation message:
-             *
-             *      The predefined locally scoped $http_response_header variable is deprecated,
-             *      call http_get_last_response_headers() instead.
-             *
-             * See: https://www.php.net/manual/de/function.http-get-last-response-headers
-             * 
-             * On PHP 8.5 the deprecation persists even though the following code should avoid it.
-             */
-            if (function_exists('http_get_last_response_headers')) {
-                $httpResponseHeader = http_get_last_response_headers();
-            } elseif (isset($http_response_header)) {
-                $httpResponseHeader = $http_response_header;
-            } else {
-                $httpResponseHeader = null;
-            }
+            $httpResponseHeader = null;
 
             stream_context_set_params($context, array('notification' =>
                 function ($code, $severity, $msg, $msgCode, $bytesTx, $bytesMax) use (
@@ -77,7 +59,24 @@ class FileGetContentsLoader implements DocumentLoaderInterface
                 }
             ));
 
-            if (false === ($input = @file_get_contents($url, false, $context))) {
+            $input = @file_get_contents($url, false, $context);
+
+            /*
+             * TODO: remove the $http_response_header fallback when dropping PHP < 8.4 support
+             * As of PHP 8.4.0 using $http_response_header is deprecated, related deprecation message:
+             *
+             *      The predefined locally scoped $http_response_header variable is deprecated,
+             *      call http_get_last_response_headers() instead.
+             *
+             * See: https://www.php.net/manual/de/function.http-get-last-response-headers
+             */
+            if (function_exists('http_get_last_response_headers')) {
+                $httpResponseHeader = http_get_last_response_headers();
+            } elseif (isset($http_response_header)) {
+                $httpResponseHeader = $http_response_header;
+            }
+
+            if (false === $input) {
                 throw new JsonLdException(
                     JsonLdException::LOADING_DOCUMENT_FAILED,
                     sprintf('Unable to load the remote document "%s".', $url),
@@ -213,4 +212,5 @@ class FileGetContentsLoader implements DocumentLoaderInterface
 
         return $result;
     }
+
 }
